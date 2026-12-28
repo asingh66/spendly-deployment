@@ -33,9 +33,9 @@ data "google_container_cluster" "primary" {
 
 # Cloud SQL Instance
 resource "google_sql_database_instance" "postgres" {
-  name             = var.instance_name
-  database_version = "POSTGRES_15"
-  region           = var.gcp_region
+  name                = var.instance_name
+  database_version    = "POSTGRES_15"
+  region              = var.gcp_region
   deletion_protection = false
 
   settings {
@@ -47,9 +47,9 @@ resource "google_sql_database_instance" "postgres" {
     }
 
     ip_configuration {
-      require_ssl       = false
-      ipv4_enabled      = false
-      private_network   = data.google_compute_network.default.id
+      require_ssl     = false
+      ipv4_enabled    = false
+      private_network = data.google_compute_network.default.id
     }
 
     database_flags {
@@ -57,8 +57,8 @@ resource "google_sql_database_instance" "postgres" {
       value = "on"
     }
 
-    disk_type   = "PD_HDD"
-    disk_size   = var.storage_size_gb
+    disk_type       = "PD_HDD"
+    disk_size       = var.storage_size_gb
     disk_autoresize = false
   }
 }
