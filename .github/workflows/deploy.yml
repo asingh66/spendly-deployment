@@ -87,12 +87,12 @@ jobs:
 
       - name: Set immutable image digest
         run: |
-          kubectl set image \
-            --local \
-            deployment/spendly \
-            -f "$RUNNER_TEMP/spendly-rendered.yaml" \
-            spendly="$IMAGE_REPOSITORY@$IMAGE_DIGEST" \
-            -o yaml \
+          kubectl kustomize kubernetes/overlays/dev \
+            | kubectl set image \
+              -f - \
+              --local \
+              spendly="$IMAGE_REPOSITORY@$IMAGE_DIGEST" \
+              -o yaml \
             > "$RUNNER_TEMP/spendly-release.yaml"
 
       - name: Validate deployment
