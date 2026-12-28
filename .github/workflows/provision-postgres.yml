@@ -1,0 +1,116 @@
+name: Provision PostgreSQL Database
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Action to perform"
+        required: true
+        default: "plan"
+        type: choice
+        options:
+          - plan
+          - apply
+          - destroy
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  TERRAFORM_VERSION: "1.6.0"
+  WORKING_DIR: "terraform/postgres"
+
+jobs:
+  terraform:
+    name: "Terraform ${{ github.event.inputs.action }}"
+    runs-on: ubuntu-latest
+    environment: postgres-provisioning
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v2
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: kubectl,gke-gcloud-auth-plugin
+
+      - name: Get GKE credentials
+        run: |
+          gcloud container clusters get-credentials spendly-dev-cluster \
+            --region us-east4 \
+            --project ${{ vars.GCP_PROJECT_ID }}
+
+      - name: Terraform Init
+        working-directory: ${{ env.WORKING_DIR }}
+        run: terraform init
+
+      - name: Terraform Format Check
+        working-directory: ${{ env.WORKING_DIR }}
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Validate
+        working-directory: ${{ env.WORKING_DIR }}
+        run: terraform validate
+
+      - name: Terraform Plan
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          terraform plan \
+            -var="gcp_project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -out=tfplan
+
+      - name: Upload Plan
+        if: github.event.inputs.action != 'destroy'
+        uses: actions/upload-artifact@v3
+        with:
+          name: tfplan
+          path: ${{ env.WORKING_DIR }}/tfplan
+          retention-days: 1
+
+      - name: Terraform Apply
+        if: github.event.inputs.action == 'apply'
+        working-directory: ${{ env.WORKING_DIR }}
+        run: terraform apply tfplan
+
+      - name: Terraform Destroy
+        if: github.event.inputs.action == 'destroy'
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          terraform destroy \
+            -var="gcp_project_id=${{ vars.GCP_PROJECT_ID }}" \
+            -auto-approve
+
+      - name: Get Terraform Outputs
+        if: github.event.inputs.action == 'apply'
+        working-directory: ${{ env.WORKING_DIR }}
+        run: |
+          echo "## PostgreSQL Database Provisioned ✅" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Outputs:" >> $GITHUB_STEP_SUMMARY
+          terraform output -json | jq '
+            to_entries[] |
+            "- **\(.key):** `\(.value.value)`"
+          ' >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Secret Location:" >> $GITHUB_STEP_SUMMARY
+          echo "- **Namespace:** \`spendly-dev\`" >> $GITHUB_STEP_SUMMARY
+          echo "- **Secret Name:** \`postgres-credentials\`" >> $GITHUB_STEP_SUMMARY
+
+      - name: Notify Destroy
+        if: github.event.inputs.action == 'destroy'
+        run: |
+          echo "## PostgreSQL Database Destroyed ⚠️" >> $GITHUB_STEP_SUMMARY
+          echo "The database instance has been deleted." >> $GITHUB_STEP_SUMMARY
