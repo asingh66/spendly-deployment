@@ -1,0 +1,61 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: spendly
+
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  revisionHistoryLimit: 3
+
+  selector:
+    matchLabels:
+      app: spendly
+
+  template:
+    metadata:
+      labels:
+        app: spendly
+
+    spec:
+      containers:
+        - name: spendly
+          image: spendly-image
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - name: http
+              containerPort: 5001
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
