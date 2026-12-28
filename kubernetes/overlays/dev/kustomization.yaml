@@ -11,6 +11,6 @@ patches:
 - path: deployment-patch.yaml
 
 images:
-  - name: spendly-image
-    newName: us-east4-docker.pkg.dev/ai-lab-509305/spendly/spendly
-    newTag: 6ec5225498c3aa0ff0c17c0516743c1c00b0ebac
+- name: spendly-image
+  newName: us-east4-docker.pkg.dev/ai-lab-509305/spendly/spendly
+  newTag: ffb0d87f4855a73115a56a4fb3538e0e6a84acec
