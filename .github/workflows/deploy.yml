@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       image_digest:
-        description: "Docker image SHA256 digest"
+        description: "Image digest from Artifact Registry (sha256: followed by 64 lowercase hex characters; not a commit SHA or tag)"
         required: true
         type: string
 
@@ -44,7 +44,7 @@ jobs:
           set -euo pipefail
 
           if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
-            echo "Invalid SHA256 image digest"
+            echo "::error::Invalid image digest. Supply the image's sha256: digest from Artifact Registry (64 lowercase hex characters), not a commit SHA or tag."
             exit 1
           fi
 
@@ -66,6 +66,7 @@ jobs:
           gcloud auth print-access-token > /dev/null
 
       - name: Get GKE credentials
+        id: gke_credentials
         uses: google-github-actions/get-gke-credentials@v2
         with:
           cluster_name: ${{ env.GKE_CLUSTER }}
@@ -131,7 +132,7 @@ jobs:
             http://127.0.0.1:8080/
 
       - name: Display deployment diagnostics
-        if: always()
+        if: always() && steps.gke_credentials.outcome == 'success'
         run: |
           kubectl get deployments,pods,services \
             -n "$K8S_NAMESPACE" || true
