@@ -84,11 +84,6 @@ resource "google_sql_database_instance" "postgres" {
       ssl_mode        = "ALLOW_UNENCRYPTED_AND_ENCRYPTED"
     }
 
-    database_flags {
-      name  = "cloudsql_iam_auth"
-      value = "on"
-    }
-
     disk_type       = "PD_HDD"
     disk_size       = var.storage_size_gb
     disk_autoresize = false
