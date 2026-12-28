@@ -53,6 +53,22 @@ jobs:
             --region us-east4 \
             --project ${{ vars.GCP_PROJECT_ID }}
 
+      - name: Cleanup conflicting resources (apply only)
+        if: github.event.inputs.action == 'apply'
+        run: |
+          echo "Cleaning up any conflicting resources from previous runs..."
+
+          # Delete VPC peerings with old range names
+          gcloud services vpc-peerings delete \
+            --service=servicenetworking.googleapis.com \
+            --ranges=private-ip-address \
+            --quiet 2>/dev/null || true
+
+          # Delete global addresses with old names
+          gcloud compute addresses delete private-ip-address --global --quiet 2>/dev/null || true
+
+          echo "Cleanup complete"
+
       - name: Terraform Init
         working-directory: ${{ env.WORKING_DIR }}
         run: terraform init
