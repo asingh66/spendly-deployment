@@ -13,4 +13,4 @@ patches:
 images:
 - name: spendly-image
   newName: us-east4-docker.pkg.dev/ai-lab-509305/spendly/spendly
-  newTag: ffb0d87f4855a73115a56a4fb3538e0e6a84acec
+  newTag: eadfec0fbcc8cf6a16d00116dd0248161cc737f9
