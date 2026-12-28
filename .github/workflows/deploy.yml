@@ -87,8 +87,10 @@ jobs:
 
       - name: Set immutable image digest
         run: |
+          cd kubernetes/overlays/dev
           kustomize edit set image \
             spendly="$IMAGE_REPOSITORY@$IMAGE_DIGEST"
+          cd - > /dev/null
 
           kubectl kustomize kubernetes/overlays/dev > "$RUNNER_TEMP/spendly-release.yaml"
 
