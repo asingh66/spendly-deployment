@@ -1,0 +1,17 @@
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+
+metadata:
+  name: spendly-deployer-binding
+  namespace: spendly-dev
+
+subjects:
+  - kind: User
+    name: spendly-deploy-sa@ai-lab-509305.iam.gserviceaccount.com
+    apiGroup: rbac.authorization.k8s.io
+
+roleRef:
+  kind: Role
+  name: spendly-deployer
+  apiGroup: rbac.authorization.k8s.io

@@ -1,0 +1,145 @@
+
+name: Spendly Application CD
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_digest:
+        description: "Docker image SHA256 digest"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: spendly-deploy-dev
+  cancel-in-progress: false
+
+env:
+  GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  GCP_REGION: ${{ vars.GCP_REGION }}
+  GKE_CLUSTER: ${{ vars.GKE_CLUSTER }}
+  K8S_NAMESPACE: ${{ vars.K8S_NAMESPACE }}
+  IMAGE_REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
+  IMAGE_DIGEST: ${{ inputs.image_digest }}
+
+jobs:
+  deploy:
+    name: Deploy Spendly to DEV
+
+    runs-on: ubuntu-latest
+
+    environment: dev
+
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout deployment repository
+        uses: actions/checkout@v4
+
+      - name: Validate image digest
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "Invalid SHA256 image digest"
+            exit 1
+          fi
+
+          echo "Image digest is valid"
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Setup Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: kubectl,gke-gcloud-auth-plugin
+
+      - name: Verify GCP authentication
+        run: |
+          gcloud auth print-access-token > /dev/null
+
+      - name: Get GKE credentials
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ env.GKE_CLUSTER }}
+          location: ${{ env.GCP_REGION }}
+          project_id: ${{ env.GCP_PROJECT_ID }}
+
+      - name: Verify Kubernetes permissions
+        run: |
+          kubectl auth can-i patch deployments \
+            -n "$K8S_NAMESPACE"
+
+          kubectl auth can-i create services \
+            -n "$K8S_NAMESPACE"
+
+      - name: Render Kubernetes manifests
+        run: |
+          kubectl kustomize kubernetes/overlays/dev \
+            > "$RUNNER_TEMP/spendly-rendered.yaml"
+
+      - name: Set immutable image digest
+        run: |
+          kubectl set image \
+            --local \
+            -f "$RUNNER_TEMP/spendly-rendered.yaml" \
+            spendly="$IMAGE_REPOSITORY@$IMAGE_DIGEST" \
+            -o yaml \
+            > "$RUNNER_TEMP/spendly-release.yaml"
+
+      - name: Validate deployment
+        run: |
+          kubectl apply \
+            --dry-run=server \
+            -f "$RUNNER_TEMP/spendly-release.yaml"
+
+      - name: Deploy application
+        run: |
+          kubectl apply \
+            -f "$RUNNER_TEMP/spendly-release.yaml"
+
+      - name: Verify rollout
+        run: |
+          kubectl rollout status deployment/spendly \
+            -n "$K8S_NAMESPACE" \
+            --timeout=600s
+
+      - name: Execute smoke test
+        run: |
+          set -euo pipefail
+
+          kubectl port-forward service/spendly \
+            8080:5001 \
+            -n "$K8S_NAMESPACE" \
+            > "$RUNNER_TEMP/port-forward.log" 2>&1 &
+
+          PF_PID=$!
+          trap 'kill "$PF_PID" 2>/dev/null || true' EXIT
+
+          curl --fail \
+            --retry 10 \
+            --retry-all-errors \
+            --retry-delay 3 \
+            --max-time 10 \
+            http://127.0.0.1:8080/
+
+      - name: Display deployment diagnostics
+        if: always()
+        run: |
+          kubectl get deployments,pods,services \
+            -n "$K8S_NAMESPACE" || true
+
+          kubectl get events \
+            -n "$K8S_NAMESPACE" \
+            --sort-by=.metadata.creationTimestamp || true
+
+          kubectl logs deployment/spendly \
+            -n "$K8S_NAMESPACE" \
+            --tail=100 || true
