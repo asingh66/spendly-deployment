@@ -5,12 +5,15 @@ kind: Kustomization
 namespace: spendly-dev
 
 resources:
-  - ../../base
+- ../../base
 
 patches:
-  - path: deployment-patch.yaml
+- path: deployment-patch.yaml
 
 images:
-  - name: spendly-image
-    newName: us-east4-docker.pkg.dev/ai-lab-509305/spendly/spendly
-    newTag: f2c301d1fa3c6fc8a374e19ac2ae8f72b5325703
+- name: spendly
+  newName: us-east4-docker.pkg.dev/ai-lab-509305/spendly/spendly
+  newTag: 6ec5225498c3aa0ff0c17c0516743c1c00b0ebac
+- name: spendly-image
+  newName: us-east4-docker.pkg.dev/ai-lab-509305/spendly/spendly
+  newTag: f2c301d1fa3c6fc8a374e19ac2ae8f72b5325703
