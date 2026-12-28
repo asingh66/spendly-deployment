@@ -89,6 +89,7 @@ jobs:
         run: |
           kubectl set image \
             --local \
+            deployment/spendly \
             -f "$RUNNER_TEMP/spendly-rendered.yaml" \
             spendly="$IMAGE_REPOSITORY@$IMAGE_DIGEST" \
             -o yaml \
