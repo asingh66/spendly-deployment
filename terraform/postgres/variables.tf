@@ -44,3 +44,9 @@ variable "kubernetes_namespace" {
   type        = string
   default     = "spendly-dev"
 }
+
+variable "vpc_name" {
+  description = "VPC network name"
+  type        = string
+  default     = "day1-vpc"
+}

@@ -5,6 +5,10 @@ terraform {
       source  = "hashicorp/google"
       version = "~> 5.0"
     }
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = "~> 5.0"
+    }
     kubernetes = {
       source  = "hashicorp/kubernetes"
       version = "~> 2.0"
@@ -13,6 +17,11 @@ terraform {
 }
 
 provider "google" {
+  project = var.gcp_project_id
+  region  = var.gcp_region
+}
+
+provider "google-beta" {
   project = var.gcp_project_id
   region  = var.gcp_region
 }
@@ -31,12 +40,35 @@ data "google_container_cluster" "primary" {
   project  = var.gcp_project_id
 }
 
+# Get VPC network
+data "google_compute_network" "vpc" {
+  name = var.vpc_name
+}
+
+# Reserve global address for Private Service Connection
+resource "google_compute_global_address" "private_ip_address" {
+  name          = "private-ip-address"
+  purpose       = "VPC_PEERING"
+  address_type  = "INTERNAL"
+  prefix_length = 16
+  network       = data.google_compute_network.vpc.id
+}
+
+# Create Private Service Connection
+resource "google_service_networking_connection" "private_vpc_connection" {
+  network                 = data.google_compute_network.vpc.id
+  service                 = "servicenetworking.googleapis.com"
+  reserved_peering_ranges = [google_compute_global_address.private_ip_address.name]
+}
+
 # Cloud SQL Instance
 resource "google_sql_database_instance" "postgres" {
   name                = var.instance_name
   database_version    = "POSTGRES_15"
   region              = var.gcp_region
   deletion_protection = false
+
+  depends_on = [google_service_networking_connection.private_vpc_connection]
 
   settings {
     tier              = var.machine_type
@@ -47,9 +79,9 @@ resource "google_sql_database_instance" "postgres" {
     }
 
     ip_configuration {
-      require_ssl     = false
       ipv4_enabled    = false
-      private_network = data.google_compute_network.default.id
+      private_network = data.google_compute_network.vpc.id
+      ssl_mode        = "ALLOW_UNENCRYPTED_AND_ENCRYPTED"
     }
 
     database_flags {
@@ -80,11 +112,6 @@ resource "google_sql_user" "postgres_user" {
   name     = "postgres"
   instance = google_sql_database_instance.postgres.name
   password = random_password.db_password.result
-}
-
-# Get default VPC
-data "google_compute_network" "default" {
-  name = "default"
 }
 
 # Kubernetes Secret for database credentials

@@ -8,3 +8,4 @@ machine_type    = "db-f1-micro"
 storage_size_gb = 2
 
 kubernetes_namespace = "spendly-dev"
+vpc_name             = "day1-vpc"
