@@ -47,7 +47,7 @@ data "google_compute_network" "vpc" {
 
 # Reserve global address for Private Service Connection
 resource "google_compute_global_address" "private_ip_address" {
-  name          = "private-ip-address"
+  name          = "${var.instance_name}-private-ip"
   purpose       = "VPC_PEERING"
   address_type  = "INTERNAL"
   prefix_length = 16
