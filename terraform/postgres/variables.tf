@@ -36,7 +36,7 @@ variable "machine_type" {
 variable "storage_size_gb" {
   description = "Storage size in GB"
   type        = number
-  default     = 2
+  default     = 10
 }
 
 variable "kubernetes_namespace" {
