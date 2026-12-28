@@ -85,7 +85,7 @@ resource "google_sql_database_instance" "postgres" {
     }
 
     database_flags {
-      name  = "cloudsql_iam_authentication"
+      name  = "cloudsql_iam_auth"
       value = "on"
     }
 
