@@ -1,0 +1,7 @@
+resources:
+  - ../../base
+  - ingress.yaml
+
+patches:
+  - path: deployment-patch.yaml
+  - path: service-patch.yaml

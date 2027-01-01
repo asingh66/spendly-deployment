@@ -12,6 +12,7 @@ spec:
     spec:
       containers:
         - name: spendly
+          imagePullPolicy: Always
 
           env:
             - name: APP_ENV
